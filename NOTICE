@@ -1,0 +1,7 @@
+This project is a fork of `asio-sys` (https://crates.io/crates/asio-sys) (https://github.com/RustAudio/cpal/tree/master/asio-sys),
+originally developed by RustAudio.
+
+Modifications:
+- Modified build.rs to add dsd formats from asio and features around them
+
+Licensed under the Apache License, Version 2.0.
