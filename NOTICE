@@ -1,4 +1,5 @@
-This project is a fork of `asio-sys` (https://crates.io/crates/asio-sys) (https://github.com/RustAudio/cpal/tree/master/asio-sys),
+This project is a fork of `asio-sys` (https://crates.io/crates/asio-sys)
+(https://github.com/RustAudio/cpal/tree/master/asio-sys),
 originally developed by RustAudio.
 
 Modifications:
