@@ -1,10 +1,9 @@
 [package]
-name = "asio-sys"
+name = "ndsd-asio-sys"
 version = "0.2.3"
-authors = ["Tom Gowan <tomrgowan@gmail.com>"]
+authors = ["Tom Gowan <tomrgowan@gmail.com>", "KGAFT <kgaft@proton.me>"]
 description = "Low-level interface and binding generation for the steinberg ASIO SDK."
-repository = "https://github.com/RustAudio/cpal/"
-documentation = "https://docs.rs/asio-sys"
+repository = "https://github.com/KGAFT/ndsd-asio-sys"
 license = "Apache-2.0"
 keywords = ["audio", "sound", "asio", "steinberg"]
 build = "build.rs"
