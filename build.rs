@@ -41,6 +41,14 @@ fn is_msvc() -> bool {
 }
 
 fn main() {
+    // When building on docs.rs, skip the actual build and generate stub bindings
+    if std::env::var("DOCS_RS").is_ok() {
+        println!("cargo:warning=Building for docs.rs - generating stub bindings");
+        let out_dir = PathBuf::from(env::var("OUT_DIR").expect("bad path"));
+        create_stub_bindings(&out_dir);
+        return;
+    }
+
     println!("cargo:rerun-if-env-changed={}", CPAL_ASIO_DIR);
 
     // ASIO SDK directory
@@ -69,13 +77,18 @@ fn main() {
     println!("cargo:rustc-link-lib=static=asio");
     println!("cargo:rustc-cfg=asio");
 
-    // Always (re)generate bindings so changes to allowlists are picked up.
-    // This avoids stale bindings when the ASIO SDK version changes or when we add new APIs.
-    if is_msvc() {
-        invoke_vcvars_if_not_set();
+    // Check if bindings exist
+    // If they don't create them
+    let mut binding_path = out_dir.clone();
+    binding_path.push("asio_bindings.rs");
+    if !binding_path.exists() {
+        if is_msvc() {
+            invoke_vcvars_if_not_set();
+        }
+        create_bindings(&cpal_asio_dir);
     }
-    create_bindings(&cpal_asio_dir);
 }
+
 fn create_lib(cpal_asio_dir: &Path) {
     let mut cpp_paths: Vec<PathBuf> = Vec::new();
     let mut host_dir = cpal_asio_dir.to_path_buf();
@@ -85,6 +98,7 @@ fn create_lib(cpal_asio_dir: &Path) {
     common_dir.push("common");
     pc_dir.push("host/pc");
 
+    // Gathers cpp files from directories
     let walk_a_dir = |dir_to_walk, paths: &mut Vec<PathBuf>| {
         for entry in WalkDir::new(dir_to_walk).max_depth(1) {
             let entry = match entry {
@@ -95,21 +109,25 @@ fn create_lib(cpal_asio_dir: &Path) {
                 Ok(entry) => entry,
             };
             match entry.path().extension().and_then(|s| s.to_str()) {
+                None => continue,
                 Some("cpp") => {
+                    // Skip macos bindings
                     if entry.path().file_name().unwrap().to_str() == Some("asiodrvr.cpp") {
                         continue;
                     }
                     paths.push(entry.path().to_path_buf())
                 }
-                _ => continue,
+                Some(_) => continue,
             };
         }
     };
 
+    // Get all cpp files for building SDK library
     walk_a_dir(host_dir, &mut cpp_paths);
     walk_a_dir(pc_dir, &mut cpp_paths);
     walk_a_dir(common_dir, &mut cpp_paths);
 
+    // build the asio lib
     cc::Build::new()
         .include(format!("{}/{}", cpal_asio_dir.display(), "host"))
         .include(format!("{}/{}", cpal_asio_dir.display(), "common"))
@@ -119,6 +137,17 @@ fn create_lib(cpal_asio_dir: &Path) {
         .files(cpp_paths)
         .cpp(true)
         .compile("libasio.a");
+}
+
+/// Creates stub bindings for docs.rs
+///
+/// Since docs.rs builds in a sandboxed environment without network access
+/// and cannot cross-compile Windows MSVC targets with C++ dependencies,
+/// we generate minimal stub bindings that allow documentation to be built.
+fn create_stub_bindings(out_dir: &Path) {
+    let stub_content = include_str!("asio_stub_bindings.rs");
+    let binding_path = out_dir.join("asio_bindings.rs");
+    std::fs::write(&binding_path, stub_content).expect("Failed to write stub bindings");
 }
 
 fn create_bindings(cpal_asio_dir: &PathBuf) {
@@ -230,7 +259,6 @@ fn create_bindings(cpal_asio_dir: &PathBuf) {
         .allowlist_function("get_driver_names")
         .bitfield_enum("AsioTimeInfoFlags")
         .bitfield_enum("ASIOTimeCodeFlags")
-      //  .bitfield_enum("ASIOIoFormatType_e")
         // Finish the builder and generate the bindings.
         .generate()
         // Unwrap the Result and panic on failure.
@@ -278,7 +306,13 @@ fn get_asio_dir() -> PathBuf {
     // Move the contents of the inner directory to asio_dir
     for entry in walkdir::WalkDir::new(&temp_dir).min_depth(1).max_depth(1) {
         let entry = entry.unwrap();
-        if entry.file_type().is_dir() && entry.file_name().to_string_lossy().starts_with("asio") {
+        if entry.file_type().is_dir()
+            && entry
+                .file_name()
+                .to_string_lossy()
+                .to_lowercase()
+                .starts_with("asio")
+        {
             std::fs::rename(entry.path(), &asio_dir).expect("Failed to rename directory");
             break;
         }
