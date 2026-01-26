@@ -69,16 +69,12 @@ fn main() {
     println!("cargo:rustc-link-lib=static=asio");
     println!("cargo:rustc-cfg=asio");
 
-    // Check if bindings exist
-    // If they don't create them
-    let mut binding_path = out_dir.clone();
-    binding_path.push("asio_bindings.rs");
-    if !binding_path.exists() {
-        if is_msvc() {
-            invoke_vcvars_if_not_set();
-        }
-        create_bindings(&cpal_asio_dir);
+    // Always (re)generate bindings so changes to allowlists are picked up.
+    // This avoids stale bindings when the ASIO SDK version changes or when we add new APIs.
+    if is_msvc() {
+        invoke_vcvars_if_not_set();
     }
+    create_bindings(&cpal_asio_dir);
 }
 fn create_lib(cpal_asio_dir: &Path) {
     let mut cpp_paths: Vec<PathBuf> = Vec::new();
@@ -199,6 +195,7 @@ fn create_bindings(cpal_asio_dir: &PathBuf) {
         .allowlist_type("ASIOSampleType")
         .allowlist_type("ASIOSampleRate")
         .allowlist_type("ASIOChannelInfo")
+        .allowlist_type("ASIOClockSource")
         .allowlist_type("AsioTimeInfoFlags")
         .allowlist_type("ASIOIoFormatType_e")
         .allowlist_type("ASIOTimeCodeFlags")
@@ -210,6 +207,10 @@ fn create_bindings(cpal_asio_dir: &PathBuf) {
         .allowlist_function("ASIOGetChannelInfo")
         .allowlist_function("ASIOGetBufferSize")
         .allowlist_function("ASIOGetSamplePosition")
+        .allowlist_function("ASIOGetLatencies")
+        .allowlist_function("ASIOGetClockSources")
+        .allowlist_function("ASIOSetClockSource")
+        .allowlist_function("ASIOGetBuffer")
         .allowlist_function("ASIOFuture")
         .allowlist_function("ASIOCanSampleRate")
         .allowlist_function("ASIOSetSampleRate")
